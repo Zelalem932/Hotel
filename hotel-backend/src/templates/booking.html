@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Booking Page</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/4.5.2/css/bootstrap.min.css">
+    <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.9.2/dist/umd/popper.min.js"></script>
+    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+</head>
+<body>
+    <div class="container mt-5">
+        <h1>Booking Form</h1>
+        <form action="/book" method="POST">
+            <div class="form-group">
+                <label for="arrivalDate">Arrival Date</label>
+                <input type="date" class="form-control" id="arrivalDate" name="arrival_date" required>
+            </div>
+            <div class="form-group">
+                <label for="departureDate">Departure Date</label>
+                <input type="date" class="form-control" id="departureDate" name="departure_date" required>
+            </div>
+            <div class="form-group">
+                <label for="totalCost">Total Cost</label>
+                <input type="text" class="form-control" id="totalCost" name="total_cost" readonly>
+            </div>
+            <button type="submit" class="btn btn-primary">Book Now</button>
+        </form>
+    </div>
+
+    <script>
+        const roomPrice = 100; // Example room price per night
+
+        document.getElementById('arrivalDate').addEventListener('change', calculateTotalCost);
+        document.getElementById('departureDate').addEventListener('change', calculateTotalCost);
+
+        function calculateTotalCost() {
+            const arrivalDate = new Date(document.getElementById('arrivalDate').value);
+            const departureDate = new Date(document.getElementById('departureDate').value);
+            if (arrivalDate && departureDate && arrivalDate < departureDate) {
+                const timeDifference = departureDate - arrivalDate;
+                const nights = timeDifference / (1000 * 3600 * 24);
+                const totalCost = nights * roomPrice;
+                document.getElementById('totalCost').value = `$${totalCost.toFixed(2)}`;
+            } else {
+                document.getElementById('totalCost').value = '';
+            }
+        }
+    </script>
+</body>
+</html>

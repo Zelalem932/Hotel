@@ -1,0 +1,6 @@
+Flask
+Flask-MySQLdb
+Flask-WTF
+WTForms
+datetime
+stripe
