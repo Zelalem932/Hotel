@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import roomA from '../assets/room1.png';
 import roomB from '../assets/room3.png';
@@ -22,39 +22,44 @@ export default function BooksPage() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
 
-    const handleCalculate = async () => {
-        setLoading(true);
-        setError('');
-        try {
-            const res = await fetch('http://localhost:5000/api/book', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    arrival_date: arrival,
-                    departure_date: departure,
-                    room_id: roomId,
-                    user_id: 1
-                })
-            });
-            const data = await res.json();
-            if (data.success) {
-                setCost(data.total_cost);
-            } else {
-                setError(data.message || 'Booking failed');
-                setCost(null);
+    useEffect(() => {
+        const calculateCost = async () => {
+            if (arrival && departure && roomId) {
+                if (new Date(departure) <= new Date(arrival)) {
+                    setError('Departure date must be after arrival date.');
+                    setCost(null);
+                    return;
+                }
+                setLoading(true);
+                setError('');
+                try {
+                    const res = await fetch('http://localhost:5000/api/book', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            arrival_date: arrival,
+                            departure_date: departure,
+                            room_id: roomId,
+                            user_id: 1 // Example user_id
+                        })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        setCost(data.total_cost);
+                    } else {
+                        setError(data.message || 'Booking failed');
+                        setCost(null);
+                    }
+                } catch (e) {
+                    setError('Network error. Please try again.');
+                    setCost(null);
+                } finally {
+                    setLoading(false);
+                }
             }
-        } catch (e) {
-            setError('Network error. Please try again.');
-            setCost(null);
-        }
-        setLoading(false);
-    };
-
-    const handlePaymentFormClick = () => {
-        if (!loading && arrival && departure && cost === null) {
-            handleCalculate();
-        }
-    };
+        };
+        calculateCost();
+    }, [arrival, departure, roomId]);
 
     return (
         <div style={{
@@ -114,6 +119,7 @@ export default function BooksPage() {
                             <input
                                 type="date"
                                 value={arrival}
+                                disabled={loading}
                                 onChange={e => setArrival(e.target.value)}
                                 style={{
                                     marginTop: 6,
@@ -131,6 +137,7 @@ export default function BooksPage() {
                             <input
                                 type="date"
                                 value={departure}
+                                disabled={loading}
                                 onChange={e => setDeparture(e.target.value)}
                                 style={{
                                     marginTop: 6,
@@ -144,23 +151,6 @@ export default function BooksPage() {
                             />
                         </label>
                     </div>
-                    <button
-                        onClick={handleCalculate}
-                        disabled={loading || !arrival || !departure}
-                        style={{
-                            padding: '12px 0',
-                            borderRadius: 8,
-                            border: 'none',
-                            background: loading ? '#94a3b8' : '#fbbf5e',
-                            color: '#fff',
-                            fontWeight: 600,
-                            fontSize: 18,
-                            cursor: loading ? 'not-allowed' : 'pointer',
-                            transition: 'background 0.2s'
-                        }}
-                    >
-                        {loading ? 'Calculating...' : 'Calculate Cost'}
-                    </button>
                     {error && (
                         <div style={{
                             color: '#ef4444',
@@ -174,143 +164,141 @@ export default function BooksPage() {
                         </div>
                     )}
                     <form
+                        style={{
+                            background: '#f1f5f9',
+                            borderRadius: 8,
+                            padding: '16px',
+                            textAlign: 'center',
+                            marginTop: 8,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 16,
+                            opacity: loading || error ? 0.6 : 1
+                        }}
+                        onSubmit={e => {
+                            e.preventDefault();
+                            if (cost === null) {
+                                return;
+                            }
+                            alert('Payment processed!');
+                        }}
+                    >
+                        <p style={{ fontSize: 20, fontWeight: 600, color: '#0f172a', marginBottom: 10 }}>
+                            Total Cost: <span style={{ color: '#2563eb' }}>{cost !== null ? `$${cost.toFixed(2)}` : (loading ? '...' : '--')}</span>
+                        </p>
+                        <label style={{ fontWeight: 500, color: '#334155', textAlign: 'left' }}>
+                            Amount (auto)
+                            <input
+                                type="text"
+                                readOnly
+                                value={cost !== null ? String(cost) : ''}
+                                placeholder="Select dates to see total cost"
+                                style={{
+                                    marginTop: 6,
+                                    padding: '10px 12px',
+                                    borderRadius: 8,
+                                    border: '1px solid #cbd5e1',
+                                    fontSize: 16,
+                                    width: '100%',
+                                    boxSizing: 'border-box',
+                                    background: '#e2e8f0'
+                                }}
+                            />
+                        </label>
+                        <label style={{ fontWeight: 500, color: '#334155', textAlign: 'left' }}>
+                            Card Number
+                            <input
+                                type="text"
+                                required
+                                maxLength={16}
+                                pattern="\\d{16}"
+                                placeholder="1234 5678 9012 3456"
+                                style={{
+                                    marginTop: 6,
+                                    padding: '10px 12px',
+                                    borderRadius: 8,
+                                    border: '1px solid #cbd5e1',
+                                    fontSize: 16,
+                                    width: '100%',
+                                    boxSizing: 'border-box'
+                                }}
+                            />
+                        </label>
+                        <label style={{ fontWeight: 500, color: '#334155', textAlign: 'left' }}>
+                            Expiry Date
+                            <input
+                                type="text"
+                                required
+                                maxLength={5}
+                                pattern="\\d{2}/\\d{2}"
+                                placeholder="MM/YY"
+                                style={{
+                                    marginTop: 6,
+                                    padding: '10px 12px',
+                                    borderRadius: 8,
+                                    border: '1px solid #cbd5e1',
+                                    fontSize: 16,
+                                    width: '100%',
+                                    boxSizing: 'border-box'
+                                }}
+                            />
+                        </label>
+                        <label style={{ fontWeight: 500, color: '#334155', textAlign: 'left' }}>
+                            CVC
+                            <input
+                                type="text"
+                                required
+                                maxLength={3}
+                                pattern="\\d{3}"
+                                placeholder="123"
+                                style={{
+                                    marginTop: 6,
+                                    padding: '10px 12px',
+                                    borderRadius: 8,
+                                    border: '1px solid #cbd5e1',
+                                    fontSize: 16,
+                                    width: '100%',
+                                    boxSizing: 'border-box'
+                                }}
+                            />
+                        </label>
+                        <button
+                            type="submit"
+                            disabled={cost === null || !!error || loading}
                             style={{
-                                background: '#f1f5f9',
+                                padding: '10px 0',
                                 borderRadius: 8,
-                                padding: '16px',
-                                textAlign: 'center',
-                                marginTop: 8,
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: 16,
-                                opacity: error ? 0.6 : 1
-                            }}
-                            onClick={handlePaymentFormClick}
-                            onFocusCapture={handlePaymentFormClick}
-                            onSubmit={e => {
-                                e.preventDefault();
-                                if (cost === null) {
-                                    return;
-                                }
-                                alert('Payment processed!');
+                                border: 'none',
+                                background: cost === null || !!error || loading ? '#94a3b8' : '#10b981',
+                                color: '#fff',
+                                fontWeight: 600,
+                                fontSize: 17,
+                                cursor: cost === null || !!error || loading ? 'not-allowed' : 'pointer',
+                                width: '100%',
+                                marginTop: 8
                             }}
                         >
-                            <p style={{ fontSize: 20, fontWeight: 600, color: '#0f172a', marginBottom: 10 }}>
-                                Total Cost: <span style={{ color: '#2563eb' }}>{cost !== null ? cost : '--'}</span>
-                            </p>
-                            <label style={{ fontWeight: 500, color: '#334155', textAlign: 'left' }}>
-                                Amount (auto)
-                                <input
-                                    type="text"
-                                    readOnly
-                                    value={cost !== null ? String(cost) : ''}
-                                    placeholder="Click here after selecting dates to auto-fill amount"
-                                    style={{
-                                        marginTop: 6,
-                                        padding: '10px 12px',
-                                        borderRadius: 8,
-                                        border: '1px solid #cbd5e1',
-                                        fontSize: 16,
-                                        width: '100%',
-                                        boxSizing: 'border-box',
-                                        background: '#e2e8f0'
-                                    }}
-                                />
-                            </label>
-                            <label style={{ fontWeight: 500, color: '#334155', textAlign: 'left' }}>
-                                Card Number
-                                <input
-                                    type="text"
-                                    required
-                                    maxLength={16}
-                                    pattern="\\d{16}"
-                                    placeholder="1234 5678 9012 3456"
-                                    style={{
-                                        marginTop: 6,
-                                        padding: '10px 12px',
-                                        borderRadius: 8,
-                                        border: '1px solid #cbd5e1',
-                                        fontSize: 16,
-                                        width: '100%',
-                                        boxSizing: 'border-box'
-                                    }}
-                                />
-                            </label>
-                            <label style={{ fontWeight: 500, color: '#334155', textAlign: 'left' }}>
-                                Expiry Date
-                                <input
-                                    type="text"
-                                    required
-                                    maxLength={5}
-                                    pattern="\\d{2}/\\d{2}"
-                                    placeholder="MM/YY"
-                                    style={{
-                                        marginTop: 6,
-                                        padding: '10px 12px',
-                                        borderRadius: 8,
-                                        border: '1px solid #cbd5e1',
-                                        fontSize: 16,
-                                        width: '100%',
-                                        boxSizing: 'border-box'
-                                    }}
-                                />
-                            </label>
-                            <label style={{ fontWeight: 500, color: '#334155', textAlign: 'left' }}>
-                                CVC
-                                <input
-                                    type="text"
-                                    required
-                                    maxLength={3}
-                                    pattern="\\d{3}"
-                                    placeholder="123"
-                                    style={{
-                                        marginTop: 6,
-                                        padding: '10px 12px',
-                                        borderRadius: 8,
-                                        border: '1px solid #cbd5e1',
-                                        fontSize: 16,
-                                        width: '100%',
-                                        boxSizing: 'border-box'
-                                    }}
-                                />
-                            </label>
-                            <button
-                                type="submit"
-                                disabled={cost === null || !!error}
-                                style={{
-                                    padding: '10px 0',
-                                    borderRadius: 8,
-                                    border: 'none',
-                                    background: cost === null || !!error ? '#94a3b8' : '#10b981',
-                                    color: '#fff',
-                                    fontWeight: 600,
-                                    fontSize: 17,
-                                    cursor: cost === null || !!error ? 'not-allowed' : 'pointer',
-                                    width: '100%',
-                                    marginTop: 8
-                                }}
-                            >
-                                Pay Now
-                            </button>
-                            <button
-                                type="button"
-                                style={{
-                                    padding: '10px 0',
-                                    borderRadius: 8,
-                                    border: 'none',
-                                    background: '#64748b',
-                                    color: '#fff',
-                                    fontWeight: 600,
-                                    fontSize: 17,
-                                    cursor: 'pointer',
-                                    width: '100%',
-                                    marginTop: 8
-                                }}
-                                onClick={() => navigate('/')}
-                            >
-                                Go Back
-                            </button>
-                        </form>
+                            Pay Now
+                        </button>
+                        <button
+                            type="button"
+                            style={{
+                                padding: '10px 0',
+                                borderRadius: 8,
+                                border: 'none',
+                                background: '#64748b',
+                                color: '#fff',
+                                fontWeight: 600,
+                                fontSize: 17,
+                                cursor: 'pointer',
+                                width: '100%',
+                                marginTop: 8
+                            }}
+                            onClick={() => navigate('/')}
+                        >
+                            Go Back
+                        </button>
+                    </form>
                 </div>
             </div>
         </div>
